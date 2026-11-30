@@ -1,0 +1,125 @@
+{
+  "schema": "atto.source-platform-roles.v1",
+  "status": "AUDIT_CANDIDATE",
+  "evidence": "NOT_EXECUTED",
+  "source_roles": [
+    {
+      "repository": "atto-source.atto",
+      "id": "atto",
+      "role": "self_hosting_candidate",
+      "independence": "bootstrap_compiler_not_independent_proof"
+    },
+    {
+      "repository": "atto-source.cranelift",
+      "id": "cranelift",
+      "role": "native_codegen",
+      "independence": "independent_compiler_candidate"
+    },
+    {
+      "repository": "atto-source.forge",
+      "id": "forge",
+      "role": "native_engine",
+      "independence": "independent_compiler_candidate"
+    },
+    {
+      "repository": "atto-source.hdl",
+      "id": "hdl",
+      "role": "hardware_lowering",
+      "independence": "restricted_subset"
+    },
+    {
+      "repository": "atto-source.java",
+      "id": "java",
+      "role": "managed_host_and_native_aot",
+      "independence": "independent_compiler_candidate"
+    },
+    {
+      "repository": "atto-source.js",
+      "id": "js",
+      "role": "javascript_lowering",
+      "independence": "independent_compiler_candidate"
+    },
+    {
+      "repository": "atto-source.llvm",
+      "id": "llvm",
+      "role": "native_codegen",
+      "independence": "independent_compiler_candidate"
+    },
+    {
+      "repository": "atto-source.net",
+      "id": "net",
+      "role": "managed_host_and_native_aot",
+      "independence": "independent_compiler_candidate"
+    },
+    {
+      "repository": "atto-source.realtime",
+      "id": "realtime",
+      "role": "realtime_candidate",
+      "independence": "bootstrap_only"
+    },
+    {
+      "repository": "atto-source.rs",
+      "id": "rs",
+      "role": "wasm_codegen",
+      "independence": "independent_compiler_candidate"
+    },
+    {
+      "repository": "atto-source.wasm",
+      "id": "wasm",
+      "role": "wasm_host_abi",
+      "independence": "delegated_producer"
+    }
+  ],
+  "platform_roles": [
+    {
+      "repository": "atto-platform.asic",
+      "profiles": [
+        "asic"
+      ],
+      "evidence_kind": "physical_signoff"
+    },
+    {
+      "repository": "atto-platform.desktop",
+      "profiles": [
+        "desktop"
+      ],
+      "evidence_kind": "native_app_execution"
+    },
+    {
+      "repository": "atto-platform.embedded",
+      "profiles": [
+        "embedded"
+      ],
+      "evidence_kind": "device_or_emulator_execution"
+    },
+    {
+      "repository": "atto-platform.fpga",
+      "profiles": [
+        "fpga"
+      ],
+      "evidence_kind": "board_execution"
+    },
+    {
+      "repository": "atto-platform.iot",
+      "profiles": [],
+      "evidence_kind": "explicit_device_profile_required"
+    },
+    {
+      "repository": "atto-platform.mobile",
+      "profiles": [
+        "android",
+        "ios"
+      ],
+      "evidence_kind": "device_or_emulator_execution"
+    }
+  ],
+  "rules": [
+    "repository_identity_is_not_emission_format",
+    "emission_format_is_not_compiler_host",
+    "profile_declaration_is_not_evidence",
+    "delegated_artifact_is_not_independent_compiler",
+    "guest_gc_is_not_host_gc",
+    "aot_is_not_zero_gc",
+    "simulation_is_not_physical_signoff"
+  ]
+}
