@@ -23,3 +23,5 @@ jobs:
           node-version: '22'
       - run: node --test tests/freestanding-modes.test.mjs
       - run: node src/freestanding-modes.mjs
+      - name: Execute source and platform role inventory including negative regressions
+        run: node --test tests/source-platform-roles-v1.test.mjs
