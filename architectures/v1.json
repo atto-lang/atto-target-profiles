@@ -23,11 +23,8 @@
       "compilers": {
         "llvm": {
           "emission": {
-            "status": "verified",
-            "evidence": [
-              "atto-source.llvm #851/#1132: --target=<triple> emission + tests/native_cross_target_matrix.rs",
-              "hosted sportsync-co/atto-ci run 46110460123 (ubuntu x86_64, LLVM 19, qemu-user): 133 .atto fixtures identical to the native oracle (exit code + stdout), incl. 47 linked with the cross-built C actor runtime"
-            ]
+            "status": "experimental",
+            "note": "Partial historical emission evidence only: atto-source.llvm #851/#1132, sportsync-co/atto-ci run 46110460123 job 140872647862 (2026-11-28): 133 successfully linked .atto fixtures matched host exit code/stdout per target, 47 linked with C actor runtime; IR target GNU, linker target musl. Overall matrix FAILED: six host-admitted fixtures failed linking despite supplied runtime. 144 host-admitted, 120 host-rejected. No full GNU-link, complete corpus, or unified-driver qualification. Require a fresh passing exact-tree matrix before verified status."
           },
           "heap32": {
             "status": "verified",
@@ -125,11 +122,8 @@
       "compilers": {
         "llvm": {
           "emission": {
-            "status": "verified",
-            "evidence": [
-              "atto-source.llvm #851/#1132: --target=<triple> emission + tests/native_cross_target_matrix.rs",
-              "hosted sportsync-co/atto-ci run 46110460123 (ubuntu x86_64, LLVM 19, qemu-user): 133 .atto fixtures identical to the native oracle (exit code + stdout), incl. 47 linked with the cross-built C actor runtime"
-            ]
+            "status": "experimental",
+            "note": "Partial historical emission evidence only: atto-source.llvm #851/#1132, sportsync-co/atto-ci run 46110460123 job 140872647862 (2026-11-28): 133 successfully linked .atto fixtures matched host exit code/stdout per target, 47 linked with C actor runtime; IR target GNU, linker target musl. Overall matrix FAILED: six host-admitted fixtures failed linking despite supplied runtime. 144 host-admitted, 120 host-rejected. No full GNU-link, complete corpus, or unified-driver qualification. Require a fresh passing exact-tree matrix before verified status."
           },
           "heap32": {
             "status": "verified",
@@ -324,11 +318,8 @@
       "compilers": {
         "llvm": {
           "emission": {
-            "status": "verified",
-            "evidence": [
-              "atto-source.llvm #851/#1132: --target=<triple> emission + tests/native_cross_target_matrix.rs",
-              "hosted sportsync-co/atto-ci run 46110460123 (ubuntu x86_64, LLVM 19, qemu-user): 133 .atto fixtures identical to the native oracle (exit code + stdout), incl. 47 linked with the cross-built C actor runtime"
-            ]
+            "status": "experimental",
+            "note": "Partial historical emission evidence only: atto-source.llvm #851/#1132, sportsync-co/atto-ci run 46110460123 job 140872647862 (2026-11-28): 133 successfully linked .atto fixtures matched host exit code/stdout per target, 47 linked with C actor runtime; IR target GNU, linker target musl. Overall matrix FAILED: six host-admitted fixtures failed linking despite supplied runtime. 144 host-admitted, 120 host-rejected. No full GNU-link, complete corpus, or unified-driver qualification. Require a fresh passing exact-tree matrix before verified status."
           },
           "heap32": {
             "status": "verified",
@@ -430,11 +421,8 @@
       "compilers": {
         "llvm": {
           "emission": {
-            "status": "verified",
-            "evidence": [
-              "atto-source.llvm #851/#1132: --target=<triple> emission + tests/native_cross_target_matrix.rs",
-              "hosted sportsync-co/atto-ci run 46110460123 (ubuntu x86_64, LLVM 19, qemu-user): 133 .atto fixtures identical to the native oracle (exit code + stdout), incl. 47 linked with the cross-built C actor runtime"
-            ]
+            "status": "experimental",
+            "note": "Partial historical emission evidence only: atto-source.llvm #851/#1132, sportsync-co/atto-ci run 46110460123 job 140872647862 (2026-11-28): 133 successfully linked .atto fixtures matched host exit code/stdout per target, 47 linked with C actor runtime; IR target GNU, linker target musl. Overall matrix FAILED: six host-admitted fixtures failed linking despite supplied runtime. 144 host-admitted, 120 host-rejected. No full GNU-link, complete corpus, or unified-driver qualification. Require a fresh passing exact-tree matrix before verified status."
           },
           "heap32": {
             "status": "verified",
