@@ -1,0 +1,23 @@
+; Two-stage resource envelope with nonnegative per-child peak and bounded repeat.
+; Abstract simultaneous child count, not WCET or real allocator accounting.
+(set-logic QF_NIA)
+(declare-const count Int)
+(declare-const active Int)
+(declare-const per Int)
+(declare-const other Int)
+(assert (and (>= count 0) (>= active 0) (<= active count) (>= per 0) (>= other 0)))
+(define-fun parallel_peak () Int (* count per))
+(define-fun peak () Int (ite (> parallel_peak other) parallel_peak other))
+(push)
+(assert (or (> (* active per) peak) (> other peak)))
+(check-sat)
+(pop)
+(push)
+; Mutation: charge only one child for parallel execution.
+(assert (= count 2))
+(assert (= active 2))
+(assert (= per 1))
+(assert (= other 0))
+(assert (> (* active per) (ite (> per other) per other)))
+(check-sat)
+(pop)
