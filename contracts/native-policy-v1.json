@@ -1,0 +1,38 @@
+{
+  "schema": "atto.native-policy.v1",
+  "status": "PROPOSED_NOT_IMPLEMENTED",
+  "backend_defaults": {
+    "forge": "adaptive",
+    "cranelift": "rapid",
+    "llvm": "precision"
+  },
+  "profiles": {
+    "adaptive": {
+      "allocation": "adaptive",
+      "scheduler": "adaptive",
+      "mailbox": "adaptive"
+    },
+    "rapid": {
+      "allocation": "lightweight",
+      "scheduler": "lightweight",
+      "mailbox": "fixed"
+    },
+    "precision": {
+      "allocation": "explicit",
+      "scheduler": "explicit",
+      "mailbox": "fixed"
+    },
+    "realtime": {
+      "allocation": "explicit",
+      "scheduler": "deterministic",
+      "mailbox": "fixed"
+    }
+  },
+  "invariants": [
+    "backend defaults are preferences, not capability grants",
+    "explicit profile and resource limits must not be silently relaxed",
+    "unsupported or unverified profile requests must be rejected",
+    "portable ownership, actor isolation, permissions, backpressure, cancellation and ordering semantics remain unchanged",
+    "profile declaration does not certify resource bounds, timing or executable support"
+  ]
+}
