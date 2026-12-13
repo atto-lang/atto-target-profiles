@@ -1,0 +1,37 @@
+name: Native integrity symbolic Rust tests (NOT enforcement)
+on:
+  pull_request:
+    paths:
+      - 'src/native_integrity_model_v1.rs'
+      - 'contracts/native-integrity-evidence-v1.json'
+      - '.github/workflows/native-integrity-model.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/native_integrity_model_v1.rs'
+      - 'contracts/native-integrity-evidence-v1.json'
+      - '.github/workflows/native-integrity-model.yml'
+permissions:
+  contents: read
+jobs:
+  symbolic-model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check immutable source head
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git diff --exit-code --quiet HEAD --
+      - name: Compile and execute symbolic tests
+        run: |
+          rustc --version
+          rustc --edition=2021 --test src/native_integrity_model_v1.rs -o "$RUNNER_TEMP/native_integrity_model"
+          "$RUNNER_TEMP/native_integrity_model" --nocapture
+      - name: Scope disclaimer
+        run: echo 'SYMBOLIC_MODEL_ONLY; NO_RECEIPT_AUTHENTICATION; NO_GUEST_OR_HARDWARE_VERIFICATION'
