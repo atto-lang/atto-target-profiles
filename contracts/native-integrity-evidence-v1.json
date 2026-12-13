@@ -1,0 +1,211 @@
+{
+  "schema": "atto.native-integrity-evidence.v1",
+  "version": 1,
+  "status": "PROPOSED_NOT_IMPLEMENTED",
+  "related": {
+    "nativePolicy": "native-policy-v1.json",
+    "spec": "https://github.com/atto-lang/atto-spec/pull/715",
+    "conformance": "https://github.com/atto-lang/atto-platform-conformance/pull/1949",
+    "llvmCandidate": "https://github.com/atto-lang/atto-source.llvm/pull/2248"
+  },
+  "scope": "Non-authoritative planning contract; no existing profile or CLI behavior changes.",
+  "mechanisms": [
+    {
+      "id": "llvm_cfi_icall",
+      "category": "forward_edge",
+      "meaning": "LLVM indirect-call type checking",
+      "scope": "host compiler or native guest, independently",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "windows_cfg",
+      "category": "forward_edge",
+      "meaning": "Windows Control Flow Guard",
+      "scope": "Windows native executable",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "x86_cet_ibt",
+      "category": "forward_edge",
+      "meaning": "Indirect Branch Tracking",
+      "scope": "supported x86 native execution",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "x86_cet_shadow_stack",
+      "category": "backward_edge",
+      "meaning": "Hardware shadow stack",
+      "scope": "supported x86 native execution",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "arm_pac_return",
+      "category": "backward_edge",
+      "meaning": "Pointer-authenticated return addresses",
+      "scope": "supported AArch64 native execution",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "arm_pac_callable",
+      "category": "pointer_integrity",
+      "meaning": "Authenticated callable references under named ABI",
+      "scope": "supported AArch64 native execution",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "arm_bti",
+      "category": "forward_edge",
+      "meaning": "Branch Target Identification",
+      "scope": "supported AArch64 native execution",
+      "status": "NOT_VERIFIED"
+    },
+    {
+      "id": "arm_mte",
+      "category": "memory_mitigation",
+      "meaning": "Memory Tagging Extension under named allocation policy",
+      "scope": "supported AArch64 native execution",
+      "status": "NOT_VERIFIED"
+    }
+  ],
+  "evidenceAxes": [
+    "compiler_host",
+    "generated_guest",
+    "native_runtime",
+    "foreign_dependency"
+  ],
+  "requiredScopeFields": [
+    "backend",
+    "execution_axis",
+    "compiler_commit",
+    "source_tree",
+    "artifact_sha256",
+    "target_triple",
+    "toolchain",
+    "os",
+    "cpu",
+    "execution_mode",
+    "dependency_closure_identity"
+  ],
+  "evidenceStages": [
+    "requirement",
+    "toolchain_capability",
+    "artifact_inspection",
+    "runtime_activation",
+    "independent_admission"
+  ],
+  "rules": [
+    "A required mechanism must fail closed when unsupported, missing, inactive or unverified for the exact execution scope.",
+    "Positive compilation and execution of a benign test establish only the observed positive outcome, not general enforcement.",
+    "Independently authenticated evidence must bind the same executable artifact, execution scope and dependency closure; self-declared flags and model inputs cannot authenticate receipts.",
+    "Each mechanism is independent. Return-address protection is not callable-pointer authentication; branch landing restrictions are not type-aware CFI; MTE is not CFI.",
+    "No hardware requirement relaxes ownership, effects, actor isolation, capability checks or unsafe admission.",
+    "Optional missing protection must be reported explicitly and cannot be reported as active.",
+    "Synthetic model eligibility is not production admission, security certification or guest parity."
+  ],
+  "decisionModel": {
+    "assumptions": "Symbolic active_verified_same_scope is a hypothetical trusted upstream result; this contract does not verify receipts or activate mitigation.",
+    "rules": [
+      "Required: eligible for independent admission only if artifact is built and activation is active_verified_same_scope; otherwise deny.",
+      "Optional: report verified scope only under that same condition; otherwise report unverified."
+    ],
+    "vectors": [
+      {
+        "id": "NIE01",
+        "requirement": "required",
+        "artifact": "built",
+        "activation": "unknown",
+        "expected": "DENY_UNVERIFIED",
+        "status": "MODEL_ONLY_NOT_EXECUTED"
+      },
+      {
+        "id": "NIE02",
+        "requirement": "required",
+        "artifact": "absent",
+        "activation": "unknown",
+        "expected": "DENY_UNVERIFIED",
+        "status": "MODEL_ONLY_NOT_EXECUTED"
+      },
+      {
+        "id": "NIE03",
+        "requirement": "required",
+        "artifact": "built",
+        "activation": "inactive",
+        "expected": "DENY_UNVERIFIED",
+        "status": "MODEL_ONLY_NOT_EXECUTED"
+      },
+      {
+        "id": "NIE04",
+        "requirement": "required",
+        "artifact": "built",
+        "activation": "active_unverified",
+        "expected": "DENY_UNVERIFIED",
+        "status": "MODEL_ONLY_NOT_EXECUTED"
+      },
+      {
+        "id": "NIE05",
+        "requirement": "required",
+        "artifact": "built",
+        "activation": "active_verified_same_scope",
+        "expected": "ELIGIBLE_FOR_INDEPENDENT_ADMISSION",
+        "status": "MODEL_ONLY_NOT_EXECUTED"
+      },
+      {
+        "id": "NIE06",
+        "requirement": "required",
+        "artifact": "built",
+        "activation": "active_verified_other_scope",
+        "expected": "DENY_UNVERIFIED",
+        "status": "MODEL_ONLY_NOT_EXECUTED"
+      },
+      {
+        "id": "NIE07",
+        "requirement": "optional",
+        "artifact": "built",
+        "activation": "unknown",
+        "expected": "REPORT_UNVERIFIED",
+        "status": "MODEL_ONLY_NOT_EXECUTED"
+      },
+      {
+        "id": "NIE08",
+        "requirement": "optional",
+        "artifact": "absent",
+        "activation": "unsupported",
+        "expected": "REPORT_UNVERIFIED",
+        "status": "MODEL_ONLY_NOT_EXECUTED"
+      },
+      {
+        "id": "NIE09",
+        "requirement": "optional",
+        "artifact": "built",
+        "activation": "active_verified_same_scope",
+        "expected": "REPORT_VERIFIED_SCOPE_ONLY",
+        "status": "MODEL_ONLY_NOT_EXECUTED"
+      },
+      {
+        "id": "NIE10",
+        "requirement": "required",
+        "artifact": "built",
+        "activation": "unsupported",
+        "expected": "DENY_UNVERIFIED",
+        "status": "MODEL_ONLY_NOT_EXECUTED"
+      },
+      {
+        "id": "NIE11",
+        "requirement": "required",
+        "artifact": "unknown",
+        "activation": "active_verified_same_scope",
+        "expected": "DENY_UNVERIFIED",
+        "status": "MODEL_ONLY_NOT_EXECUTED"
+      },
+      {
+        "id": "NIE12",
+        "requirement": "optional",
+        "artifact": "unknown",
+        "activation": "active_verified_other_scope",
+        "expected": "REPORT_UNVERIFIED",
+        "status": "MODEL_ONLY_NOT_EXECUTED"
+      }
+    ]
+  },
+  "certification": false
+}
