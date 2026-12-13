@@ -51,7 +51,9 @@ mod model {
         ];
         assert_eq!(vectors.len(), 12);
         for (id, r, b, a, expected) in vectors {
-            assert_eq!(classify(r, b, a), expected, "{id}");
+            let actual = classify(r, b, a);
+            assert_eq!(actual, expected, "{id}");
+            println!("\nATTO_NIE_VECTOR\t{id}\t{r:?}\t{b:?}\t{a:?}\t{actual:?}");
         }
     }
 

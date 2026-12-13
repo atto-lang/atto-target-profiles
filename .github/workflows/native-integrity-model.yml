@@ -4,12 +4,14 @@ on:
     paths:
       - 'src/native_integrity_model_v1.rs'
       - 'contracts/native-integrity-evidence-v1.json'
+      - 'scripts/verify_native_integrity_vectors.py'
       - '.github/workflows/native-integrity-model.yml'
   push:
     branches: [main]
     paths:
       - 'src/native_integrity_model_v1.rs'
       - 'contracts/native-integrity-evidence-v1.json'
+      - 'scripts/verify_native_integrity_vectors.py'
       - '.github/workflows/native-integrity-model.yml'
 permissions:
   contents: read
@@ -32,6 +34,8 @@ jobs:
         run: |
           rustc --version
           rustc --edition=2021 --test src/native_integrity_model_v1.rs -o "$RUNNER_TEMP/native_integrity_model"
-          "$RUNNER_TEMP/native_integrity_model" --nocapture
+          set -euo pipefail
+          "$RUNNER_TEMP/native_integrity_model" --nocapture --test-threads=1 | tee "$RUNNER_TEMP/native-integrity-vectors.txt"
+          python3 scripts/verify_native_integrity_vectors.py contracts/native-integrity-evidence-v1.json "$RUNNER_TEMP/native-integrity-vectors.txt"
       - name: Scope disclaimer
         run: echo 'SYMBOLIC_MODEL_ONLY; NO_RECEIPT_AUTHENTICATION; NO_GUEST_OR_HARDWARE_VERIFICATION'
