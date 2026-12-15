@@ -1,0 +1,7 @@
+module	provider	requires	qualification
+alloc/matrix	portable_cpu	compute.cpu	NOT_EXECUTED
+alloc/matrix	native_simd	compute.cpu,compute.simd	NOT_EXECUTED
+alloc/matrix	blas	compute.cpu,ffi.blas	NOT_EXECUTED
+std/ml/training	portable_cpu	compute.cpu	NOT_EXECUTED
+std/ml/training	gpu	compute.gpu	NOT_EXECUTED
+std/theatre	portable_atto	actor.supervision,actor.lifecycle,clock.monotonic	NOT_EXECUTED
