@@ -1,0 +1,62 @@
+{
+  "schema": "atto.minimal-artifact-policy.v1",
+  "status": "PROPOSED_NOT_EXECUTED",
+  "applies_to": [
+    "minimal",
+    "default",
+    "custom",
+    "full",
+    "freestanding"
+  ],
+  "release": {
+    "semantic_reachability": "required",
+    "unresolved_dynamic_roots": "reject_or_conservatively_retain",
+    "sdk_installation_is_root": false,
+    "import_is_automatic_link_root": false,
+    "preserve_effectful_initializers": true,
+    "preserve_declared_exports": true,
+    "provider_selection": "pinned_qualified_compatible",
+    "strict_aot_no_runtime_compiler": true
+  },
+  "roots": [
+    "entry_points",
+    "declared_exports",
+    "reachable_initializers",
+    "destructors_and_cleanup",
+    "exception_and_cancellation_edges",
+    "actor_dispatch_and_supervision",
+    "generic_specializations",
+    "reflection_descriptors",
+    "ffi_callbacks",
+    "declared_upgrade_entrypoints"
+  ],
+  "evidence": {
+    "required": [
+      "source_sha",
+      "compiler_sha",
+      "target_tuple",
+      "provider_lock_digest",
+      "reference_artifact_digest",
+      "shaken_artifact_digest",
+      "reference_observable_result",
+      "shaken_observable_result",
+      "reachable_semantic_ids",
+      "dead_semantic_ids",
+      "artifact_bytes",
+      "section_or_resource_sizes",
+      "independent_receipt"
+    ],
+    "compare": [
+      "minimal_sdk_vs_full_sdk_same_program",
+      "reference_vs_shaken_execution",
+      "positive_reachable_optional_module",
+      "negative_unreachable_optional_module",
+      "dynamic_roots",
+      "sealed_aot_no_jit"
+    ],
+    "universal_byte_threshold": null,
+    "require_target_specific_budget": true,
+    "hardware": "report synthesis resource usage separately",
+    "no_claim_from_metadata": true
+  }
+}
