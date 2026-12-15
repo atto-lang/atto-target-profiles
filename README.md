@@ -80,3 +80,52 @@ The candidate hybrid actor-memory evidence matrix lives in `contracts/hybrid-act
 ## Proposed freestanding library modes
 
 [Freestanding target modes v1](contracts/freestanding-target-modes-v1.json) defines strict core-only, allocator-explicit, and hosted-standard-library profiles. The [declaration validator](src/freestanding-modes.mjs) rejects forbidden libraries, host services, missing allocators, unknown capabilities, and forged execution evidence. Run `node --test tests/freestanding-modes.test.mjs` to execute the host-only negative matrix. This does not compile or execute any Atto guest and does **not** establish bare-metal backend parity; it complements the capability inventory PR #3 and complements `atto-spec` PR #42.
+
+
+## Library feature distribution registry v1
+
+[`profiles/library-feature-profiles-v1.tsv`](profiles/library-feature-profiles-v1.tsv) is the proposed machine-readable **distribution intent** for all 14 source components, separate from the legacy 110-row execution-evidence inventory. It covers seven feature families (98 entries; 294 layer decisions). It neither changes the older inventory schema nor claims guest implementation. The existing architecture matrix in [organization policy](https://github.com/atto-lang/.github/blob/main/docs/compiler-feature-matrix.md) remains the role reference; the new table specializes library distribution.
+
+Each row has a unique `backend, feature` pair, a design `intent` and independent `core, alloc, std` inclusion columns:
+
+| Intent | Meaning |
+| --- | --- |
+| PRIMARY | Lead implementation and optimization target |
+| SECONDARY | Shared supported target, once implemented and qualified |
+| CONSTRAINED | Restricted subset or opt-in target profile only |
+| DELEGATED | Resolve against an explicitly selected producer/codegen target and execution host; unresolved means unavailable |
+| EXCLUDED | Outside this distribution's supported scope |
+
+| Inclusion | Meaning |
+| --- | --- |
+| DEFAULT | Intended module family in the eligible standard distribution, not automatic linkage or a runtime permission |
+| OPT_IN | Requires a separately selected qualified target/profile and explicit feature request |
+| DELEGATED | No local admission decision; resolve against the actual compatible target/host |
+| EXCLUDED | No module family in that layer; reject feature-dependent code at the relevant admission boundary |
+
+These are logical family names, not assertions that modules of those names exist. A target-specific profile may restrict a default further (freestanding modes, architecture, OS, host ABI, strict AOT, hard real-time, etc.), never broaden exclusions. Select the intersection of the distribution intent, target requirements, transitive import/effect closure, and independently verified implementation evidence; absent or unresolved evidence grants no capability. In particular `DEFAULT` never authorizes a host call, tenant operation or implicit dynamic loading, and unused libraries need not be linked into a guest.
+
+| Feature | core (no OS, no implicit allocation) | alloc (OS-independent) | std (host-dependent) |
+| --- | --- | --- | --- |
+| actor_runtime | identities/types/contracts | mailboxes and owned state structures | scheduling, supervision and lifecycle |
+| distributed_computing | protocol/identity contracts | serialization and membership data | Theatre, Ensemble, Proxy actors and transport |
+| scientific_computing | units, fixed-size math | dynamic matrices and numerical structures | simulation, parallel computation and device bridges |
+| ml_training | numeric and tensor-shape contracts | tensors, graphs and gradients | training execution, devices and checkpoint I/O |
+| tenant_vm | isolation and capability types | quota/accounting structures | qualified tenant lifecycle and guest execution |
+| hot_upgrade | version compatibility contracts | migration data structures | qualified replacement and lifecycle |
+| time_series | typed samples and fixed-size views | owned series and windows | streaming, storage and execution |
+
+LLVM leads AI/ML training and batch scientific computation; Cranelift leads rapid scientific and engineering iteration without the ML training suite. Java and .NET lead distributed services. Forge leads adaptive actor execution and dynamic upgrades. Wasmtime leads isolated guest hosting; neither its role nor a Java/Rust/native tenant designation certifies isolation. The Rust native engine is assurance-focused; `.rs` is the shared portable producer, `.wasm` and `.wasmtime` are hosts, and `.atto` delegates to its eventual selected code-generation target. HDL has a constrained core-only scientific subset; real-time eligibility is subject to explicit timing/resource qualification. Mini has none of the seven families in any layer, but ordinary numeric primitives and ordinary collections remain part of the base language. GPU training dependencies and specialized scientific packages need not be bundled in every guest artifact.
+
+Tenant execution and hot upgrades are always opt-in or excluded/delegated. Sealed guest AOT cannot fall back to JIT or dynamic source compilation; precompiled replacement requires its own qualified profile. Distributed computing, tenant actors and actor upgrades require the corresponding actor library layer. The registry does not authenticate evidence or implement any compiler-side admission, isolation, hot replacement, or ABI. `atto-platform-conformance` owns separately authenticated target- and feature-specific receipts; the existing evidence inventory remains unchanged. New families have no imported receipts here and are **NOT_EXECUTED**, not certified or automatically unsupported.
+
+Validate using the existing dependency-free Rust entry point:
+
+```sh
+rustc --edition=2021 --test src/capability_matrix.rs -o /tmp/atto-capability-tests
+/tmp/atto-capability-tests
+rustc --edition=2021 src/capability_matrix.rs -o /tmp/atto-capability-check
+/tmp/atto-capability-check --library-check profiles/library-feature-profiles-v1.tsv
+```
+
+The checker requires exact coverage, rejects unknown or duplicate entries, validates layer ordering, Mini exclusions, delegation consistency and actor prerequisites, and never emits a certification. Existing `--check` and `--summary` remain backward-compatible. Future work: migrate the evidence inventory under its own versioned schema to cover the new component/feature combinations and target tuples; consume this registry in compiler import/admission and library packaging tests; add further independent feature families (inference, GPU, ontology, formal verification) in a deliberate schema revision rather than treating training as inference or a capability as proof.
