@@ -1,5 +1,8 @@
 //! Rust-only structural capability registry validator: NOT guest certification.
 mod library_features;
+mod distribution_profiles;
+#[cfg(test)]
+mod minimal_artifact_model;
 use std::collections::BTreeSet;
 use std::{env, fs, process};
 
@@ -70,12 +73,26 @@ fn validate(input: &str) -> Result<Summary, String> {
 }
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
-    if args.len() != 2 || !(args[0] == "--check" || args[0] == "--summary" || args[0] == "--library-check") {
-        eprintln!("usage: capability_matrix --check|--summary|--library-check inventory.tsv"); process::exit(2);
+    if args.len() == 1 && args[0] == "--distribution-summary" {
+        match distribution_profiles::summary() {
+            Ok(s) => print!("{s}"),
+            Err(err) => { eprintln!("{err}"); process::exit(1); }
+        }
+        return;
+    }
+    if args.len() != 2 || !(args[0] == "--check" || args[0] == "--summary" || args[0] == "--library-check" || args[0] == "--distribution-check") {
+        eprintln!("usage: capability_matrix --check|--summary|--library-check|--distribution-check inventory.tsv; or --distribution-summary"); process::exit(2);
     }
     let data = fs::read_to_string(&args[1]).unwrap_or_else(|e| {
         eprintln!("E_CAPABILITY: cannot read inventory: {e}"); process::exit(1)
     });
+    if args[0] == "--distribution-check" {
+        match distribution_profiles::check(&data) {
+            Ok(n) => println!("DISTRIBUTION_INTENT_ONLY_NOT_CERTIFIED: {n} rows"),
+            Err(err) => { eprintln!("{err}"); process::exit(1); }
+        }
+        return;
+    }
     if args[0] == "--library-check" {
         match library_features::check(&data) {
             Ok(count) => println!("LIBRARY_POLICY_ONLY_NOT_CERTIFIED: {count} rows"),
