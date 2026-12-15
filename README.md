@@ -129,3 +129,32 @@ rustc --edition=2021 src/capability_matrix.rs -o /tmp/atto-capability-check
 ```
 
 The checker requires exact coverage, rejects unknown or duplicate entries, validates layer ordering, Mini exclusions, delegation consistency and actor prerequisites, and never emits a certification. Existing `--check` and `--summary` remain backward-compatible. Future work: migrate the evidence inventory under its own versioned schema to cover the new component/feature combinations and target tuples; consume this registry in compiler import/admission and library packaging tests; add further independent feature families (inference, GPU, ontology, formal verification) in a deliberate schema revision rather than treating training as inference or a capability as proof.
+
+
+## Universal library ecosystem and distribution intent v2
+
+**Supersedes v1 distribution intent** above for new consumers; the seven-family v1 table and 110-row evidence inventory remain unchanged for existing readers. In particular, v1's Cranelift ML exclusion is not a v2 exclusion: portable CPU training is a compatibility target, not a verified implementation.
+
+- [Feature catalog](profiles/feature-catalog-v2.tsv): 48 independent capabilities, category, kind, dependency edges and forbidden execution modes.
+- [Backend distribution intent](profiles/backend-distributions-v2.tsv): 14 components × 48 capabilities = 672 planning entries. Specialization, default bundling, maximum intent and evidence are independent. All evidence fields are NOT_EXECUTED.
+- [Minimal artifact policy](contracts/minimal-artifact-policy-v1.json): proposed release requirements, semantic roots and exact-artifact evidence.
+
+`BUNDLED` means the module family is intended in the default SDK, not a link root or runtime authorization. `NOT_BUNDLED` plus `COMPATIBLE` means a portable optional import is a design target. `CONDITIONAL` requires target/provider qualification; `DELEGATED` requires a concrete compatible producer/host pair. `EXCLUDED` is an official distribution restriction, not a ban on ordinary user algorithms. `NOT_LIBRARY` means a compiler or deployment capability, not an importable package. The maximum intent is an upper-bound planning matrix, not an actual compatibility resolver or a guarantee that all features coexist. The `hot_upgrade` row refers to dynamic in-process replacement; separately qualified precompiled process replacement is not prohibited by the sealed-AOT restriction. Dynamic instrumentation here means runtime code mutation, not passive telemetry.
+
+The next resolver must compute the intersection of target tuple (producer, host, OS, architecture, ABI, execution mode), transitive module requirements, effects, provider availability and authenticated evidence. Default SDK selection must be independent of linkage. Profiles: minimal, default, custom, full and freestanding; full means all mutually compatible qualified modules, not all runtime/compiler capabilities. The canonical module/provider schema and actual module paths must be reconciled with common-source and the package resolver before becoming authoritative. Portable Atto implementations should lead; specialized providers must satisfy identical contracts and never silently weaken safety, numeric or timing guarantees. Resolve and pin provider identity and version/hash; do not fetch arbitrary dependencies implicitly. No feature declaration grants runtime permissions.
+
+### Small binaries are a release requirement
+
+Installing the full SDK must not make an application link the full SDK. Resolve imports and effects, then compute semantic reachability from actual entry points, exports, required initialization, destruction/cleanup, dispatch, generic specializations, callbacks and reflection/upgrade roots. Prune unreachable code and data, specialize reachable generic code, eliminate unused provider and runtime components, then use backend-native section/linker pruning. Importing a module is not itself a blanket root; effectful initialization must be preserved. Unknown dynamic reachability must be conservatively retained or rejected in strict builds. A sealed AOT guest must not carry an implicit JIT fallback. Hardware synthesis resource pruning is separate from source-level semantic reachability.
+
+The reference Rust reachability tests demonstrate graph semantics only, not actual Atto compiler behavior. For release evidence, compile the same fixture with minimal and full SDKs, compare reference and shaken execution, inspect reachable and dead semantic IDs and artifact sections, record exact sizes and target-specific budgets. Include positive optional imports, unused heavy libraries, dynamic roots, callbacks and cleanup. Never use a universal byte threshold or claim binary savings from model counts. This extends [target profile issue #16](https://github.com/atto-lang/atto-target-profiles/issues/16) and [conformance issue #152](https://github.com/atto-lang/atto-platform-conformance/issues/152); it does not close either issue.
+
+```sh
+rustc --edition=2021 --test src/capability_matrix.rs -o /tmp/atto-capability-tests
+/tmp/atto-capability-tests
+rustc --edition=2021 src/capability_matrix.rs -o /tmp/atto-capability-check
+/tmp/atto-capability-check --distribution-check profiles/backend-distributions-v2.tsv
+/tmp/atto-capability-check --distribution-summary
+```
+
+The summary counts bundled and optional-compatible library/runtime families, plus conditional/delegated/excluded capabilities; compatible non-library capabilities are not counted as optional libraries. The existing v1 checks remain supported. Compiler consumption, target-specific provider resolution, package manifests and actual artifact-size/guest conformance remain implementation work.
