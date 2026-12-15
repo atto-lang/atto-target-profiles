@@ -107,3 +107,40 @@ mod tests {
     #[test] fn no_jit_in_sealed_aot() { assert!(validate(&CATALOG.replace("jit\tcompiler\tcompiler\t-\tsealed_aot,hard_realtime","jit\tcompiler\tcompiler\t-\thard_realtime"),MATRIX).is_err()); }
     #[test] fn summary_is_not_certification() { assert!(summary().unwrap().starts_with("PLANNING_ONLY_NOT_CERTIFIED")); }
 }
+
+#[cfg(test)]
+mod candidate_tests {
+    use super::*;
+    const MODULES: &str=include_str!("../contracts/portable-module-candidates-v1.tsv");
+    const PROVIDERS: &str=include_str!("../contracts/portable-provider-candidates-v1.tsv");
+    const MH: &str="module\tlayer\tfeature\tdependencies\trequires";
+    const PH: &str="module\tprovider\trequires\tqualification";
+    fn candidates(modules: &str, providers: &str) -> Result<(),String> {
+        let features: BTreeSet<_>=rows(CATALOG,C_HEADER,5)?.into_iter().map(|r|r[0]).collect();
+        let mut m=BTreeMap::new();
+        let rank=|l| match l { "core"=>Some(0), "alloc"=>Some(1), "std"=>Some(2), _=>None };
+        for r in rows(modules,MH,5)? {
+            if rank(r[1]).is_none() || !r[0].starts_with(&format!("{}/",r[1])) || !features.contains(r[2]) {
+                return Err("invalid candidate module".into());
+            }
+            if m.insert(r[0],r).is_some() { return Err("duplicate candidate module".into()); }
+        }
+        for r in m.values() { for d in list(r[3]) {
+            let dep=m.get(d).ok_or("missing candidate dependency")?;
+            if rank(dep[1])>rank(r[1]) { return Err("lower layer depends on upper layer".into()); }
+        }}
+        let mut seen=BTreeSet::new();
+        for r in rows(providers,PH,4)? {
+            if !m.contains_key(r[0]) || !id(r[1]) || r[3]!="NOT_EXECUTED" || !seen.insert((r[0],r[1])) {
+                return Err("invalid or unqualified provider claim".into());
+            }
+        }
+        Ok(())
+    }
+    #[test] fn portable_candidates_structurally_valid() { assert!(candidates(MODULES,PROVIDERS).is_ok()); }
+    #[test] fn no_upper_layer_dependency() {
+        assert!(candidates(&MODULES.replace("core/numeric\tcore\tscientific_computing\t-","core/numeric\tcore\tscientific_computing\tstd/theatre"),PROVIDERS).is_err());
+    }
+    #[test] fn no_fake_provider_qualification() { assert!(candidates(MODULES,&PROVIDERS.replacen("NOT_EXECUTED","PASSED",1)).is_err()); }
+    #[test] fn no_missing_provider_module() { assert!(candidates(MODULES,&PROVIDERS.replacen("alloc/matrix","alloc/missing",1)).is_err()); }
+}
