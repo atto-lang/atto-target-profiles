@@ -158,3 +158,5 @@ rustc --edition=2021 src/capability_matrix.rs -o /tmp/atto-capability-check
 ```
 
 The summary counts bundled and optional-compatible library/runtime families, plus conditional/delegated/excluded capabilities; compatible non-library capabilities are not counted as optional libraries. The existing v1 checks remain supported. Compiler consumption, target-specific provider resolution, package manifests and actual artifact-size/guest conformance remain implementation work.
+
+The test-only portable resolver model exercises deterministic transitive import closure, layer ordering, dependency cycle rejection, Mini exclusion, execution-mode restrictions and capability-qualified provider choice. Provider qualification flags in its fixtures are synthetic inputs, not receipts. The model does not authorize capabilities, ship a package resolver, or establish guest support.

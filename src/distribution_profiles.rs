@@ -144,3 +144,146 @@ mod candidate_tests {
     #[test] fn no_fake_provider_qualification() { assert!(candidates(MODULES,&PROVIDERS.replacen("NOT_EXECUTED","PASSED",1)).is_err()); }
     #[test] fn no_missing_provider_module() { assert!(candidates(MODULES,&PROVIDERS.replacen("alloc/matrix","alloc/missing",1)).is_err()); }
 }
+
+#[cfg(test)]
+mod resolver_model {
+    // A pure host-side planning model, never grants runtime permissions.
+    use std::collections::{BTreeMap, BTreeSet};
+    #[derive(Clone, Debug)]
+    struct Module<'a> {
+        deps: &'a [&'a str],
+        needs: &'a [&'a str],
+        forbidden: &'a [&'a str],
+        mini: bool,
+        layer: u8,
+    }
+    #[derive(Clone, Debug)]
+    struct Provider<'a> {
+        module: &'a str,
+        name: &'a str,
+        needs: &'a [&'a str],
+        forbidden: &'a [&'a str],
+        priority: u8,
+        // Synthetic model input, NOT authenticated execution evidence.
+        qualified: bool,
+    }
+    fn resolve<'a>(
+        modules: &BTreeMap<&'a str, Module<'a>>,
+        providers: &[Provider<'a>],
+        imports: &[&'a str],
+        caps: &BTreeSet<&str>,
+        modes: &BTreeSet<&str>,
+        mini: bool,
+        max_layer: u8,
+    ) -> Result<BTreeMap<&'a str, &'a str>, &'static str> {
+        if modules.len() > 1024 || imports.len() > 1024 || providers.len() > 4096 || max_layer > 2 {
+            return Err("model bounds");
+        }
+        let mut provider_ids = BTreeSet::new();
+        for p in providers {
+            if !modules.contains_key(p.module) || !provider_ids.insert((p.module,p.name)) {
+                return Err("invalid provider identity");
+            }
+        }
+        let mut required = BTreeSet::new();
+        let mut pending: BTreeSet<_> = imports.iter().copied().collect();
+        while let Some(id) = pending.pop_first() {
+            if !required.insert(id) { continue; }
+            let m = modules.get(id).ok_or("unknown module")?;
+            if m.layer > max_layer || (mini && !m.mini) ||
+                m.needs.iter().any(|c| !caps.contains(c)) ||
+                m.forbidden.iter().any(|c| modes.contains(c)) {
+                return Err("module incompatible");
+            }
+            for dep in m.deps {
+                let d = modules.get(dep).ok_or("unknown dependency")?;
+                if d.layer > m.layer { return Err("upward dependency"); }
+                if !required.contains(dep) { pending.insert(dep); }
+            }
+        }
+        // A dependency cycle is not an initialization order. Kahn-style
+        // elimination on the bounded reachable graph must remove all nodes.
+        let mut remaining = required.clone();
+        while !remaining.is_empty() {
+            let ready: Vec<_> = remaining.iter().copied().filter(|id|
+                modules[id].deps.iter().all(|d| !remaining.contains(d))).collect();
+            if ready.is_empty() { return Err("dependency cycle"); }
+            for id in ready { remaining.remove(id); }
+        }
+        let mut plan = BTreeMap::new();
+        for id in required {
+            let best = providers.iter().filter(|p| p.module == id && p.qualified &&
+                p.needs.iter().all(|c| caps.contains(c)) &&
+                p.forbidden.iter().all(|m| !modes.contains(m)))
+                .min_by_key(|p| (p.priority,p.name)).ok_or("no qualified provider")?;
+            plan.insert(id,best.name);
+        }
+        Ok(plan)
+    }
+
+    fn fixture() -> (BTreeMap<&'static str, Module<'static>>, Vec<Provider<'static>>) {
+        let modules = BTreeMap::from([
+            ("core/math",Module{deps:&[],needs:&["int64"],forbidden:&[],mini:true,layer:0}),
+            ("alloc/matrix",Module{deps:&["core/math"],needs:&["allocator"],forbidden:&[],mini:false,layer:1}),
+            ("std/ml",Module{deps:&["alloc/matrix"],needs:&[],forbidden:&[],mini:false,layer:2}),
+            ("std/hot",Module{deps:&[],needs:&["hot"],forbidden:&["sealed_aot"],mini:false,layer:2}),
+        ]);
+        let providers = vec![
+            Provider{module:"core/math",name:"portable",needs:&[],forbidden:&[],priority:1,qualified:true},
+            Provider{module:"alloc/matrix",name:"portable",needs:&[],forbidden:&[],priority:2,qualified:true},
+            Provider{module:"alloc/matrix",name:"simd",needs:&["simd"],forbidden:&[],priority:1,qualified:true},
+            Provider{module:"std/ml",name:"cpu",needs:&[],forbidden:&[],priority:2,qualified:true},
+            Provider{module:"std/ml",name:"gpu",needs:&["gpu"],forbidden:&[],priority:1,qualified:false},
+            Provider{module:"std/hot",name:"dynamic",needs:&["hot"],forbidden:&["sealed_aot"],priority:1,qualified:true},
+        ];
+        (modules,providers)
+    }
+    #[test] fn optional_import_resolves_without_unrelated_runtime() {
+        let (m,p)=fixture();
+        let caps=BTreeSet::from(["allocator","int64","simd","gpu"]);
+        let plan=resolve(&m,&p,&["std/ml"],&caps,&BTreeSet::new(),false,2).unwrap();
+        assert_eq!(plan,BTreeMap::from([("core/math","portable"),("alloc/matrix","simd"),("std/ml","cpu")]));
+        assert!(!plan.contains_key("std/hot"));
+    }
+    #[test] fn deterministic_and_capability_monotone_for_successful_plans() {
+        let (m,mut p)=fixture();
+        let modes=BTreeSet::new();
+        let caps=BTreeSet::from(["allocator","int64"]);
+        let roots=["std/ml","core/math"];
+        let a=resolve(&m,&p,&roots,&caps,&modes,false,2).unwrap();
+        p.reverse();
+        let b=resolve(&m,&p,&["core/math","std/ml","std/ml"],&caps,&modes,false,2).unwrap();
+        assert_eq!(a,b);
+        let more=BTreeSet::from(["allocator","int64","simd"]);
+        let c=resolve(&m,&p,&roots,&more,&modes,false,2).unwrap();
+        assert_eq!(a.keys().collect::<Vec<_>>(),c.keys().collect::<Vec<_>>());
+        assert_eq!(c["alloc/matrix"],"simd");
+    }
+    #[test] fn exclusions_apply_to_transitive_dependencies() {
+        let (mut m,p)=fixture();
+        m.get_mut("std/ml").unwrap().mini=true;
+        let caps=BTreeSet::from(["allocator","int64","hot"]);
+        assert!(resolve(&m,&p,&["std/ml"],&caps,&BTreeSet::new(),true,2).is_err());
+        assert!(resolve(&m,&p,&["std/ml"],&caps,&BTreeSet::new(),false,1).is_err());
+        assert!(resolve(&m,&p,&["std/hot"],&caps,&BTreeSet::from(["sealed_aot"]),false,2).is_err());
+    }
+    #[test] fn missing_capability_or_provider_rejects() {
+        let (m,mut p)=fixture();
+        assert!(resolve(&m,&p,&["std/ml"],&BTreeSet::from(["int64"]),&BTreeSet::new(),false,2).is_err());
+        p.iter_mut().filter(|p|p.module=="std/ml").for_each(|p|p.qualified=false);
+        assert!(resolve(&m,&p,&["std/ml"],&BTreeSet::from(["allocator","int64","gpu"]),&BTreeSet::new(),false,2).is_err());
+    }
+    #[test] fn cycles_and_upward_edges_reject() {
+        let (mut m,p)=fixture();
+        m.get_mut("core/math").unwrap().deps=&["core/math"];
+        let caps=BTreeSet::from(["int64","allocator"]);
+        assert_eq!(resolve(&m,&p,&["core/math"],&caps,&BTreeSet::new(),false,2),Err("dependency cycle"));
+        m.get_mut("core/math").unwrap().deps=&["alloc/matrix"];
+        assert_eq!(resolve(&m,&p,&["core/math"],&caps,&BTreeSet::new(),false,2),Err("upward dependency"));
+    }
+    #[test] fn duplicate_provider_identity_rejects_even_with_different_priority() {
+        let (m,mut p)=fixture();
+        let mut dup=p[0].clone();dup.priority=0;p.push(dup);
+        assert_eq!(resolve(&m,&p,&["core/math"],&BTreeSet::from(["int64"]),&BTreeSet::new(),false,2),Err("invalid provider identity"));
+    }
+}
