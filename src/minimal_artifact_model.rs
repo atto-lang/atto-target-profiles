@@ -15,6 +15,8 @@ fn closure<'a>(graph: &BTreeMap<&'a str,Node<'a>>, roots: &[&'a str], mode: Mode
     for node in graph.values() { for edge in &node.edges {
         if !graph.contains_key(edge) { return Err(format!("unresolved semantic edge: {edge}")); }
     }}
+    // Validate every root before a conservative early return can hide a bad root.
+    for root in roots { if !graph.contains_key(root) { return Err(format!("unknown root: {root}")); } }
     let mut seen=BTreeSet::new();
     let mut pending=roots.to_vec();
     while let Some(id)=pending.pop() {
@@ -23,7 +25,9 @@ fn closure<'a>(graph: &BTreeMap<&'a str,Node<'a>>, roots: &[&'a str], mode: Mode
         if n.dynamic {
             match mode {
                 Mode::Strict => return Err(format!("unbounded dynamic reachability: {id}")),
-                Mode::Conservative => { pending.extend(graph.keys().copied()); }
+                // Unknown dynamic targets may reach every node. The graph and roots
+                // were validated above; return the conservative top exactly once.
+                Mode::Conservative => return Ok(graph.keys().copied().collect()),
             }
         }
         pending.extend(n.edges.iter().copied());
@@ -63,5 +67,48 @@ mod tests {
     #[test] fn cyclic_graph_terminates() {
         let mut g=graph();g.get_mut("numeric").unwrap().edges.push("math");
         assert_eq!(closure(&g,&["main"],Mode::Strict).unwrap().len(),8);
+    }
+
+    #[test] fn conservative_does_not_hide_invalid_root() {
+        assert!(closure(&graph(),&["missing","reflect"],Mode::Conservative).is_err());
+    }
+
+    // Independent Boolean fixed-point oracle, not the worklist implementation.
+    // Exhaustive finite domain: 2^9 directed graphs, 2^3 root sets,
+    // 2^3 dynamic masks, two modes, including self loops and empty roots.
+    #[test] fn exhaustive_three_node_fixed_point_equivalence() {
+        const IDS: [&str;3]=["a","b","c"];
+        let mut cases=0;
+        for edge_mask in 0u16..512 {
+            for root_mask in 0u8..8 {
+                for dynamic_mask in 0u8..8 {
+                    let mut g=BTreeMap::new();
+                    for i in 0..3 {
+                        let edges=(0..3).filter(|&j|edge_mask & (1u16<<(i*3+j))!=0).map(|j|IDS[j]).collect();
+                        g.insert(IDS[i],Node{edges,dynamic:dynamic_mask & (1u8<<i)!=0});
+                    }
+                    let roots:Vec<_>=(0..3).filter(|&i|root_mask&(1u8<<i)!=0).map(|i|IDS[i]).collect();
+                    let mut live=root_mask;
+                    // At most three strict increases of a three-bit set.
+                    for _ in 0..3 {
+                        let old=live;
+                        for i in 0..3 { for j in 0..3 {
+                            if old&(1u8<<i)!=0 && edge_mask&(1u16<<(i*3+j))!=0 { live|=1u8<<j; }
+                        }}
+                    }
+                    for mode in [Mode::Strict,Mode::Conservative] {
+                        let actual=closure(&g,&roots,mode);
+                        if live&dynamic_mask!=0 && mode==Mode::Strict { assert!(actual.is_err()); }
+                        else {
+                            let expected_mask=if live&dynamic_mask!=0 {7} else {live};
+                            let expected:BTreeSet<_>=(0..3).filter(|&i|expected_mask&(1u8<<i)!=0).map(|i|IDS[i]).collect();
+                            assert_eq!(actual.unwrap(),expected,"edges={edge_mask} roots={root_mask} dynamic={dynamic_mask} mode={mode:?}");
+                        }
+                        cases+=1;
+                    }
+                }
+            }
+        }
+        assert_eq!(cases,65_536);
     }
 }
