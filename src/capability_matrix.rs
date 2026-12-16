@@ -73,6 +73,15 @@ fn validate(input: &str) -> Result<Summary, String> {
 }
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--distribution-plan") {
+        if args.len()<4 { eprintln!("usage: capability_matrix --distribution-plan backend mode default|maximum|custom [feature ...]"); process::exit(2); }
+        let requested:Vec<&str>=args[4..].iter().map(String::as_str).collect();
+        match distribution_profiles::plan_report(&args[1],&args[2],&args[3],&requested) {
+            Ok(s)=>print!("{s}"),
+            Err(err)=>{eprintln!("{err}"); process::exit(1);}
+        }
+        return;
+    }
     if args.len() == 1 && args[0] == "--distribution-summary" {
         match distribution_profiles::summary() {
             Ok(s) => print!("{s}"),

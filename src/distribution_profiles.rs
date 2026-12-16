@@ -287,3 +287,161 @@ mod resolver_model {
         assert_eq!(resolve(&m,&p,&["core/math"],&BTreeSet::from(["int64"]),&BTreeSet::new(),false,2),Err("invalid provider identity"));
     }
 }
+
+ // Deterministic planning only: no target/provider evidence or runtime authorization.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum PlanStatus { CompatibilityIntent, Conditional, Delegated, Excluded, ModeForbidden }
+impl PlanStatus {
+    fn label(self) -> &'static str {
+        match self {
+            Self::CompatibilityIntent=>"COMPATIBILITY_INTENT",
+            Self::Conditional=>"CONDITIONAL_UNQUALIFIED",
+            Self::Delegated=>"DELEGATED_UNRESOLVED",
+            Self::Excluded=>"EXCLUDED",
+            Self::ModeForbidden=>"MODE_FORBIDDEN",
+        }
+    }
+}
+
+struct PlanCatalog<'a> {
+    features: BTreeMap<&'a str, Vec<&'a str>>,
+    matrix: BTreeMap<(&'a str,&'a str),Vec<&'a str>>,
+}
+impl<'a> PlanCatalog<'a> {
+    fn new(c: &'a str, m: &'a str) -> Result<Self,String> {
+        validate(c,m)?;
+        Ok(Self {
+            features:rows(c,C_HEADER,5)?.into_iter().map(|r|(r[0],r)).collect(),
+            matrix:rows(m,M_HEADER,6)?.into_iter().map(|r|((r[0],r[1]),r)).collect(),
+        })
+    }
+    fn plan(&self, backend: &str, mode: &str, distribution: &str, requested: &[&str])
+        -> Result<(BTreeSet<&'a str>, BTreeMap<&'a str, PlanStatus>),String> {
+        if !BACKENDS.contains(&backend) || requested.len()>48 {
+            return Err("unknown backend or too many requested features".into());
+        }
+        let modes: &[&str]=match mode {
+            "general"=>&[],
+            "sealed_aot"=>&["sealed_aot"],
+            "hard_realtime"=>&["hard_realtime"],
+            "sealed_aot+hard_realtime"=>&["sealed_aot","hard_realtime"],
+            _=>return Err("unknown execution mode".into()),
+        };
+        let mut roots=BTreeSet::new();
+        match distribution {
+            "default"|"maximum" => {
+                if !requested.is_empty() { return Err("explicit requests require custom distribution".into()); }
+                for (&id,f) in &self.features {
+                    if !matches!(f[2],"library"|"runtime") { continue; }
+                    let r=&self.matrix[&(backend,id)];
+                    if (distribution=="default" && r[3]=="BUNDLED")
+                        || (distribution=="maximum" && r[4]!="EXCLUDED") {
+                        roots.insert(id);
+                    }
+                }
+            }
+            "custom" => {
+                for &id in requested {
+                    let (&canonical,_)=self.features.get_key_value(id).ok_or_else(||format!("unknown feature: {id}"))?;
+                    roots.insert(canonical);
+                }
+            }
+            _=>return Err("unknown distribution".into()),
+        }
+        let mut plan=BTreeMap::new();
+        for &root in &roots { self.status(backend,root,modes,&mut plan); }
+        Ok((roots,plan))
+    }
+    fn status(&self,backend:&str,id:&'a str,modes:&[&str],memo:&mut BTreeMap<&'a str,PlanStatus>)->PlanStatus {
+        if let Some(s)=memo.get(id) { return *s; }
+        let f=&self.features[id];
+        let mut status=if list(f[4]).any(|m|modes.contains(&m)) { PlanStatus::ModeForbidden } else {
+            match self.matrix[&(backend,id)][4] {
+                "COMPATIBLE"=>PlanStatus::CompatibilityIntent,
+                "CONDITIONAL"=>PlanStatus::Conditional,
+                "DELEGATED"=>PlanStatus::Delegated,
+                _=>PlanStatus::Excluded,
+            }
+        };
+        // Validated finite acyclic catalog; the strongest unresolved restriction
+        // propagates through every transitive dependency. Never certify a plan.
+        for d in list(f[3]) { status=status.max(self.status(backend,d,modes,memo)); }
+        memo.insert(id,status);
+        status
+    }
+}
+
+pub(crate) fn plan_report(backend:&str,mode:&str,distribution:&str,requested:&[&str])->Result<String,String> {
+    let c=PlanCatalog::new(CATALOG,MATRIX)?;
+    let (roots,plan)=c.plan(backend,mode,distribution,requested)?;
+    let mut out=format!("PLANNING_ONLY_NOT_CERTIFIED\nbackend={backend} mode={mode} distribution={distribution}\nfeature\tselection\tstatus\tevidence\n");
+    for (id,status) in plan {
+        let selected=if roots.contains(id) {"ROOT"} else {"DEPENDENCY"};
+        out.push_str(&format!("{id}\t{selected}\t{}\tNOT_EXECUTED\n",status.label()));
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod plan_tests {
+    use super::*;
+    #[test] fn optional_training_closure() {
+        let s=plan_report("cranelift","sealed_aot","custom",&["ml_training"]).unwrap();
+        assert!(s.contains("ml_training\tROOT\tCOMPATIBILITY_INTENT\tNOT_EXECUTED"));
+        assert!(s.contains("automatic_differentiation\tDEPENDENCY"));
+        assert!(!s.contains("atto_theatre"));
+    }
+    #[test] fn restrictions_and_delegation_propagate() {
+        let c=PlanCatalog::new(CATALOG,MATRIX).unwrap();
+        assert_eq!(c.plan("mini","general","custom",&["atto_theatre"]).unwrap().1["atto_theatre"],PlanStatus::Excluded);
+        assert_eq!(c.plan("forge","sealed_aot","custom",&["optimizing_jit"]).unwrap().1["optimizing_jit"],PlanStatus::ModeForbidden);
+        assert_eq!(c.plan("rs","general","custom",&["ml_training"]).unwrap().1["ml_training"],PlanStatus::Delegated);
+    }
+    #[test] fn reject_unknown_inputs() {
+        for (b,m,d,r) in [("fake","general","custom",vec![]),("java","unknown","custom",vec![]),
+            ("java","general","unknown",vec![]),("java","general","default",vec!["ml_training"]),
+            ("java","general","custom",vec!["unknown"])] {
+            assert!(plan_report(b,m,d,&r).is_err());
+        }
+    }
+    #[test] fn deterministic_custom_plan() {
+        let a=plan_report("llvm","general","custom",&["ml_training","atto_theatre"]).unwrap();
+        let b=plan_report("llvm","general","custom",&["atto_theatre","ml_training","ml_training"]).unwrap();
+        assert_eq!(a,b);
+    }
+    #[test] fn default_is_subset_of_maximum_roots() {
+        let c=PlanCatalog::new(CATALOG,MATRIX).unwrap();
+        for backend in BACKENDS {
+            for mode in ["general","sealed_aot","hard_realtime","sealed_aot+hard_realtime"] {
+                let (d,_)=c.plan(backend,mode,"default",&[]).unwrap();
+                let (m,_)=c.plan(backend,mode,"maximum",&[]).unwrap();
+                assert!(d.is_subset(&m));
+            }
+        }
+    }
+    #[test] fn exhaustive_single_root_closure_and_status_oracle() {
+        let c=PlanCatalog::new(CATALOG,MATRIX).unwrap();
+        let mut cases=0;
+        for backend in BACKENDS { for mode in ["general","sealed_aot","hard_realtime","sealed_aot+hard_realtime"] {
+            for &root in c.features.keys() {
+                let (_,plan)=c.plan(backend,mode,"custom",&[root]).unwrap();
+                // Independent iterative saturation; no recursion or planner status helper.
+                let mut live=BTreeSet::from([root]);
+                loop {
+                    let next:BTreeSet<_>=live.iter().copied().chain(live.iter().flat_map(|id|list(c.features[id][3]))).collect();
+                    if live==next {break;} live=next;
+                }
+                assert_eq!(plan.keys().copied().collect::<BTreeSet<_>>(),live);
+                let mut rank=0;
+                for &id in &live {
+                    let r=match c.matrix[&(backend,id)][4] {"COMPATIBLE"=>0,"CONDITIONAL"=>1,"DELEGATED"=>2,_=>3};
+                    let forbidden=list(c.features[id][4]).any(|m|mode.split('+').any(|v|v==m));
+                    rank=rank.max(if forbidden {4} else {r});
+                }
+                assert_eq!(plan[&root] as u8,rank);
+                cases+=1;
+            }
+        }}
+        assert_eq!(cases,2688);
+    }
+}
