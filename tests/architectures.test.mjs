@@ -49,3 +49,16 @@ test("unknown, missing and malformed entries fail closed", () => {
   d = clone(); d.targets[0].compilers.llvm.emission.status = "maybe"; fails(d, /unknown status/);
   d = clone(); d.targets[0].triple = "x86_64"; fails(d, /invalid triple/);
 });
+
+test("failed historical LLVM cross-target matrix remains partial, not verified", () => {
+  for (const triple of ["x86_64-unknown-linux-gnu","aarch64-unknown-linux-gnu","i686-unknown-linux-gnu","armv7-unknown-linux-gnueabihf"]) {
+    const row = doc.targets.find(t => t.triple === triple).compilers.llvm;
+    assert.equal(row.emission.status, "experimental");
+    assert.equal(Object.hasOwn(row.emission, "evidence"), false);
+    assert.match(row.emission.note, /133 successfully linked/);
+    assert.match(row.emission.note, /Overall matrix FAILED: six/);
+    assert.match(row.emission.note, /IR target GNU, linker target musl/);
+    assert.match(row.emission.note, /46110460123 job 140872647862/);
+    assert.equal(row.heap32.status, "verified");
+  }
+});
