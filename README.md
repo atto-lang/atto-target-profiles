@@ -80,3 +80,87 @@ The candidate hybrid actor-memory evidence matrix lives in `contracts/hybrid-act
 ## Proposed freestanding library modes
 
 [Freestanding target modes v1](contracts/freestanding-target-modes-v1.json) defines strict core-only, allocator-explicit, and hosted-standard-library profiles. The [declaration validator](src/freestanding-modes.mjs) rejects forbidden libraries, host services, missing allocators, unknown capabilities, and forged execution evidence. Run `node --test tests/freestanding-modes.test.mjs` to execute the host-only negative matrix. This does not compile or execute any Atto guest and does **not** establish bare-metal backend parity; it complements the capability inventory PR #3 and complements `atto-spec` PR #42.
+
+
+## Library feature distribution registry v1
+
+[`profiles/library-feature-profiles-v1.tsv`](profiles/library-feature-profiles-v1.tsv) is the proposed machine-readable **distribution intent** for all 14 source components, separate from the legacy 110-row execution-evidence inventory. It covers seven feature families (98 entries; 294 layer decisions). It neither changes the older inventory schema nor claims guest implementation. The existing architecture matrix in [organization policy](https://github.com/atto-lang/.github/blob/main/docs/compiler-feature-matrix.md) remains the role reference; the new table specializes library distribution.
+
+Each row has a unique `backend, feature` pair, a design `intent` and independent `core, alloc, std` inclusion columns:
+
+| Intent | Meaning |
+| --- | --- |
+| PRIMARY | Lead implementation and optimization target |
+| SECONDARY | Shared supported target, once implemented and qualified |
+| CONSTRAINED | Restricted subset or opt-in target profile only |
+| DELEGATED | Resolve against an explicitly selected producer/codegen target and execution host; unresolved means unavailable |
+| EXCLUDED | Outside this distribution's supported scope |
+
+| Inclusion | Meaning |
+| --- | --- |
+| DEFAULT | Intended module family in the eligible standard distribution, not automatic linkage or a runtime permission |
+| OPT_IN | Requires a separately selected qualified target/profile and explicit feature request |
+| DELEGATED | No local admission decision; resolve against the actual compatible target/host |
+| EXCLUDED | No module family in that layer; reject feature-dependent code at the relevant admission boundary |
+
+These are logical family names, not assertions that modules of those names exist. A target-specific profile may restrict a default further (freestanding modes, architecture, OS, host ABI, strict AOT, hard real-time, etc.), never broaden exclusions. Select the intersection of the distribution intent, target requirements, transitive import/effect closure, and independently verified implementation evidence; absent or unresolved evidence grants no capability. In particular `DEFAULT` never authorizes a host call, tenant operation or implicit dynamic loading, and unused libraries need not be linked into a guest.
+
+| Feature | core (no OS, no implicit allocation) | alloc (OS-independent) | std (host-dependent) |
+| --- | --- | --- | --- |
+| actor_runtime | identities/types/contracts | mailboxes and owned state structures | scheduling, supervision and lifecycle |
+| distributed_computing | protocol/identity contracts | serialization and membership data | Theatre, Ensemble, Proxy actors and transport |
+| scientific_computing | units, fixed-size math | dynamic matrices and numerical structures | simulation, parallel computation and device bridges |
+| ml_training | numeric and tensor-shape contracts | tensors, graphs and gradients | training execution, devices and checkpoint I/O |
+| tenant_vm | isolation and capability types | quota/accounting structures | qualified tenant lifecycle and guest execution |
+| hot_upgrade | version compatibility contracts | migration data structures | qualified replacement and lifecycle |
+| time_series | typed samples and fixed-size views | owned series and windows | streaming, storage and execution |
+
+LLVM leads AI/ML training and batch scientific computation; Cranelift leads rapid scientific and engineering iteration without the ML training suite. Java and .NET lead distributed services. Forge leads adaptive actor execution and dynamic upgrades. Wasmtime leads isolated guest hosting; neither its role nor a Java/Rust/native tenant designation certifies isolation. The Rust native engine is assurance-focused; `.rs` is the shared portable producer, `.wasm` and `.wasmtime` are hosts, and `.atto` delegates to its eventual selected code-generation target. HDL has a constrained core-only scientific subset; real-time eligibility is subject to explicit timing/resource qualification. Mini has none of the seven families in any layer, but ordinary numeric primitives and ordinary collections remain part of the base language. GPU training dependencies and specialized scientific packages need not be bundled in every guest artifact.
+
+Tenant execution and hot upgrades are always opt-in or excluded/delegated. Sealed guest AOT cannot fall back to JIT or dynamic source compilation; precompiled replacement requires its own qualified profile. Distributed computing, tenant actors and actor upgrades require the corresponding actor library layer. The registry does not authenticate evidence or implement any compiler-side admission, isolation, hot replacement, or ABI. `atto-platform-conformance` owns separately authenticated target- and feature-specific receipts; the existing evidence inventory remains unchanged. New families have no imported receipts here and are **NOT_EXECUTED**, not certified or automatically unsupported.
+
+Validate using the existing dependency-free Rust entry point:
+
+```sh
+rustc --edition=2021 --test src/capability_matrix.rs -o /tmp/atto-capability-tests
+/tmp/atto-capability-tests
+rustc --edition=2021 src/capability_matrix.rs -o /tmp/atto-capability-check
+/tmp/atto-capability-check --library-check profiles/library-feature-profiles-v1.tsv
+```
+
+The checker requires exact coverage, rejects unknown or duplicate entries, validates layer ordering, Mini exclusions, delegation consistency and actor prerequisites, and never emits a certification. Existing `--check` and `--summary` remain backward-compatible. Future work: migrate the evidence inventory under its own versioned schema to cover the new component/feature combinations and target tuples; consume this registry in compiler import/admission and library packaging tests; add further independent feature families (inference, GPU, ontology, formal verification) in a deliberate schema revision rather than treating training as inference or a capability as proof.
+
+
+## Universal library ecosystem and distribution intent v2
+
+**Supersedes v1 distribution intent** above for new consumers; the seven-family v1 table and 110-row evidence inventory remain unchanged for existing readers. In particular, v1's Cranelift ML exclusion is not a v2 exclusion: portable CPU training is a compatibility target, not a verified implementation.
+
+- [Feature catalog](profiles/feature-catalog-v2.tsv): 48 independent capabilities, category, kind, dependency edges and forbidden execution modes.
+- [Backend distribution intent](profiles/backend-distributions-v2.tsv): 14 components × 48 capabilities = 672 planning entries. Specialization, default bundling, maximum intent and evidence are independent. All evidence fields are NOT_EXECUTED.
+- [Minimal artifact policy](contracts/minimal-artifact-policy-v1.json): proposed release requirements, semantic roots and exact-artifact evidence.
+
+`BUNDLED` means the module family is intended in the default SDK, not a link root or runtime authorization. `NOT_BUNDLED` plus `COMPATIBLE` means a portable optional import is a design target. `CONDITIONAL` requires target/provider qualification; `DELEGATED` requires a concrete compatible producer/host pair. `EXCLUDED` is an official distribution restriction, not a ban on ordinary user algorithms. `NOT_LIBRARY` means a compiler or deployment capability, not an importable package. The maximum intent is an upper-bound planning matrix, not an actual compatibility resolver or a guarantee that all features coexist. The `hot_upgrade` row refers to dynamic in-process replacement; separately qualified precompiled process replacement is not prohibited by the sealed-AOT restriction. Dynamic instrumentation here means runtime code mutation, not passive telemetry.
+
+The next resolver must compute the intersection of target tuple (producer, host, OS, architecture, ABI, execution mode), transitive module requirements, effects, provider availability and authenticated evidence. Default SDK selection must be independent of linkage. Profiles: minimal, default, custom, full and freestanding; full means all mutually compatible qualified modules, not all runtime/compiler capabilities. The canonical module/provider schema and actual module paths must be reconciled with common-source and the package resolver before becoming authoritative. Portable Atto implementations should lead; specialized providers must satisfy identical contracts and never silently weaken safety, numeric or timing guarantees. Resolve and pin provider identity and version/hash; do not fetch arbitrary dependencies implicitly. No feature declaration grants runtime permissions.
+
+### Small binaries are a release requirement
+
+Installing the full SDK must not make an application link the full SDK. Resolve imports and effects, then compute semantic reachability from actual entry points, exports, required initialization, destruction/cleanup, dispatch, generic specializations, callbacks and reflection/upgrade roots. Prune unreachable code and data, specialize reachable generic code, eliminate unused provider and runtime components, then use backend-native section/linker pruning. Importing a module is not itself a blanket root; effectful initialization must be preserved. Unknown dynamic reachability must be conservatively retained or rejected in strict builds. A sealed AOT guest must not carry an implicit JIT fallback. Hardware synthesis resource pruning is separate from source-level semantic reachability.
+
+The reference Rust reachability tests demonstrate graph semantics only, not actual Atto compiler behavior. For release evidence, compile the same fixture with minimal and full SDKs, compare reference and shaken execution, inspect reachable and dead semantic IDs and artifact sections, record exact sizes and target-specific budgets. Include positive optional imports, unused heavy libraries, dynamic roots, callbacks and cleanup. Never use a universal byte threshold or claim binary savings from model counts. This extends [target profile issue #16](https://github.com/atto-lang/atto-target-profiles/issues/16) and [conformance issue #152](https://github.com/atto-lang/atto-platform-conformance/issues/152); it does not close either issue.
+
+```sh
+rustc --edition=2021 --test src/capability_matrix.rs -o /tmp/atto-capability-tests
+/tmp/atto-capability-tests
+rustc --edition=2021 src/capability_matrix.rs -o /tmp/atto-capability-check
+/tmp/atto-capability-check --distribution-check profiles/backend-distributions-v2.tsv
+/tmp/atto-capability-check --distribution-summary
+```
+
+The summary counts bundled and optional-compatible library/runtime families, plus conditional/delegated/excluded capabilities; compatible non-library capabilities are not counted as optional libraries. The existing v1 checks remain supported. Compiler consumption, target-specific provider resolution, package manifests and actual artifact-size/guest conformance remain implementation work.
+
+The test-only portable resolver model exercises deterministic transitive import closure, layer ordering, dependency cycle rejection, Mini exclusion, execution-mode restrictions and capability-qualified provider choice. Provider qualification flags in its fixtures are synthetic inputs, not receipts. The model does not authorize capabilities, ship a package resolver, or establish guest support.
+
+### Planning CLI
+
+`capability_matrix --distribution-plan cranelift sealed_aot custom ml_training` computes the transitive feature closure from the checked-in v2 inventory. Select `default`, `maximum`, or `custom` and modes `general`, `sealed_aot`, `hard_realtime`, `sealed_aot+hard_realtime`. Default and maximum are library/runtime root sets; custom may also query compiler and target capabilities. Maximum is a planning upper bound including conditional and delegated rows, not a jointly executable distribution. The strongest unresolved dependency restriction propagates to its parents; every row remains NOT_EXECUTED. Successful process exit means a report was produced, not that the plan is admitted. Provider selection and concrete target qualification remain separate. Exhaustive single-root differential verification covers 14 × 4 × 48 = 2688 combinations.

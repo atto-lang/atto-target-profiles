@@ -1,0 +1,9 @@
+module	layer	feature	dependencies	requires
+core/numeric	core	scientific_computing	-	numeric.float64
+alloc/matrix	alloc	scientific_computing	core/numeric	memory.allocator
+alloc/autograd	alloc	automatic_differentiation	alloc/matrix	memory.allocator
+std/ml/training	std	ml_training	alloc/autograd	compute.cpu
+core/actor	core	actor_runtime	-	actor.identity
+alloc/actor	alloc	actor_runtime	core/actor	memory.allocator
+std/actor	std	actor_runtime	alloc/actor	actor.spawn,scheduler.async
+std/theatre	std	atto_theatre	std/actor	actor.supervision,actor.lifecycle,clock.monotonic

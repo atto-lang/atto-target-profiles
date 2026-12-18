@@ -1,0 +1,29 @@
+name: Distribution registry and reachability model (not guest evidence)
+on:
+  pull_request:
+  push:
+    branches: [library-feature-registry-v1]
+permissions:
+  contents: read
+jobs:
+  distribution-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compile and execute Rust regression tests
+        run: |
+          set -eu
+          rustc --version
+          rustc --edition=2021 --test src/capability_matrix.rs -o "$RUNNER_TEMP/atto-capability-tests"
+          "$RUNNER_TEMP/atto-capability-tests"
+      - name: Check all versioned inventories
+        run: |
+          set -eu
+          rustc --edition=2021 src/capability_matrix.rs -o "$RUNNER_TEMP/atto-capability-check"
+          "$RUNNER_TEMP/atto-capability-check" --check profiles/compiler-feature-capabilities-v1.tsv
+          "$RUNNER_TEMP/atto-capability-check" --library-check profiles/library-feature-profiles-v1.tsv
+          "$RUNNER_TEMP/atto-capability-check" --distribution-check profiles/backend-distributions-v2.tsv
+          "$RUNNER_TEMP/atto-capability-check" --distribution-summary
