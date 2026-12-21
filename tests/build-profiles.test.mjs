@@ -15,6 +15,9 @@ test("build-profile v1 inheritance and reflection policy are fail-closed", async
   assert.deepEqual([...byName.keys()], ["dev", "release", "strict-aot", "hard-rt"]);
   for (const profile of byName.values()) {
     assert.equal(profile.runtimeReflection, "forbidden");
+    assert.equal(profile.fullAot, true);
+    assert.equal(profile.dynamicCode, "forbidden");
+    assert.equal(profile.jit, ["dev", "release"].includes(profile.name) ? "allowed" : "forbidden");
   }
   assert.deepEqual(byName.get("release").implies, ["dev"]);
   assert.deepEqual(byName.get("strict-aot").implies, ["release"]);

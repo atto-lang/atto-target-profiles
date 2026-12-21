@@ -70,7 +70,7 @@
             ]
           },
           "fullAot": {
-            "type": "boolean"
+            "const": true
           },
           "runtimeReflection": {
             "const": "forbidden"
@@ -79,13 +79,12 @@
             "enum": [
               "allowed",
               "forbidden"
-            ]
+            ],
+            "description": "Allowed means optional optimization or authorized side-effect instrumentation over existing AOT paths only. The baseline runs with JIT disabled."
           },
           "dynamicCode": {
-            "enum": [
-              "allowed",
-              "forbidden"
-            ]
+            "const": "forbidden",
+            "description": "No runtime guest code creation, first-use compilation or interpretation."
           },
           "gc": {
             "enum": [
