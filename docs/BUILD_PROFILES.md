@@ -1,8 +1,34 @@
 # Oreslang build profiles v1
 
+Every supported Atto deployment requires **full guest AOT**, including development, tests and debugging. OresVM hosts compiled code and owns scheduling, isolation and lifecycle. It must never interpret Atto source, AST, IR or bytecode. Every reachable path must work with JIT disabled. Reject unsupported programs before executable output.
+
+Only optional optimization of existing AOT code and authorized instrumentation of side effects (such as logging and tracing) may use JIT. Never use it for initial compilation, missing targets or recovery. Sealed builds disable JIT entirely. Preserve application effects and cleanup when probes are disabled, refused or removed. Qualify zero guest tracing GC and process zero GC independently.
+
+
 This document defines the backend-neutral build-profile contract used by the Oreslang CLIs and compilers.
 
 The normative machine-readable copy is `build-profiles/v1.json`. A backend may support only a subset of these profiles, but it must **fail closed** rather than silently weakening a requested profile.
+
+## Dependency linkage and call dispatch
+
+Full AOT determines **when code is compiled**. Linkage determines **how a dependency is bound**. Dispatch determines **how a call selects its implementation**. All four combinations are valid language targets when the deployment profile supports them.
+
+| Guest package linkage | Static dispatch | Dynamic dispatch |
+| --- | --- | --- |
+| Static | One known function in a linked archive | A runtime receiver selects a prelinked interface implementation |
+| Dynamic | A fixed imported function from a validated shared library | A receiver selects a method from a validated module's typed table |
+
+Static dispatch fixes a logical target even if the loader relocates an address or uses an indirect import stub. Dynamic dispatch uses a runtime value such as a receiver, tag or typed function handle. A vtable lookup does not load a library. Inlining and devirtualization may change the machine instructions while preserving the source semantics. Hybrid linkage selects static or dynamic per dependency edge. It never denotes a hybrid execution engine.
+
+### Admission and lifetime
+
+- Dev and release may use either or mixed linkage on qualified targets. Prefer dynamic for faster incremental development where verified and static for release. Reject an unsupported explicit request without silently changing it. Sealed and hard real-time guest packages are static. Closed dynamic dispatch remains valid if the target can prove its bounds, including timing where required. HDL requires static elaboration.
+- Compile every reachable implementation, thunk, generic instance, resume and destructor before use. Retain all possible dispatch targets through tree shaking. Sealed tables close at link time. Governed tables close for each admitted generation before execution. Reject missing, duplicate, incompatible or unauthorized entries. No arbitrary symbol lookup, runtime code synthesis or interpreter fallback.
+- Verify the transitive dependency closure, ABI, ownership, effects, capabilities and memory profile before any initializer. A zero-GC claim covers the applicable dependency allocations and cleanup. An import must not introduce a hidden collector or compilation dependency.
+- Pin ordinary dynamic bindings for their lifetime. A new process can pick a compatible replacement. Only actor implementations may be upgraded live under the separate generation protocol. Pin old code through suspended calls and cleanup. Reject stale callbacks. Dispatch is never permission to replace a dependency.
+- Record requested and observed package linkage separately from host runtime linkage. Test a fixed target and two distinct runtime receivers against both packaging forms with JIT off. Compare application results, effects, cancellation and cleanup. Inspect module identities and retained targets, accounting for devirtualization. A passing model supplies no guest execution evidence.
+
+The v1 field `dynamicCode: forbidden` bars new guest code generation. It does not bar approved precompiled imports or runtime method selection. It grants no loader capability.
 
 ## Common rule: no runtime reflection
 
@@ -14,7 +40,7 @@ Compile-time inspection is not runtime reflection. Metadata generated at build t
 
 | Profile | Required behavior |
 | --- | --- |
-| `dev` | Development build. Runtime reflection remains forbidden. JIT/dynamic code may be available on backends that support them. Tree shaking and metadata/runtime pruning are optional. |
+| `dev` | Development build. Runtime reflection remains forbidden. The v1 value `jit: allowed` permits only optional optimization and authorized effect probes over a complete AOT image, including in release builds. Tree shaking and metadata/runtime pruning are optional. |
 | `release` | Requires semantic tree shaking, runtime-feature pruning, metadata pruning, and backend DCE/LTO where supported. Runtime reflection remains forbidden. |
 | `strict-aot` | Inherits `release`. Requires a closed-world full-AOT artifact. JIT and unresolved dynamic code loading are forbidden. All external roots must be explicit or compiler-generated. |
 | `hard-rt` | Inherits `strict-aot`. Also forbids GC, unbounded allocation and unbounded waits; requires cooperative/bounded code and WCET/deadline admission evidence. This profile is an admission contract, not a safety certification by itself. |
