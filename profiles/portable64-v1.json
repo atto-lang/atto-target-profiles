@@ -1,0 +1,12 @@
+{
+  "schema": "portable64-v1",
+  "guest": "NOT_EXECUTED",
+  "targets": [
+    {"id":"amd64-linux", "pointer_bits":64, "gpr_bits":64, "instruction_bytes":[1,15], "atomic64":"unqualified"},
+    {"id":"aarch64-freestanding-none", "pointer_bits":64, "gpr_bits":64, "instruction_bytes":[4,4], "atomic64":"unqualified"},
+    {"id":"thumb-freestanding-eabi", "cpu":"cortex_m4", "pointer_bits":32, "gpr_bits":32, "instruction_bytes":[2,4], "atomic64":"require_fallback_or_reject"},
+    {"id":"x86-freestanding-none", "pointer_bits":32, "gpr_bits":32, "instruction_bytes":[1,15], "atomic64":"unqualified"},
+    {"id":"wasm32-freestanding", "pointer_bits":32, "gpr_bits":null, "instruction_bytes":null, "atomic64":"no_shared_memory"}
+  ],
+  "reference": {"endian":"little", "integer_bits":64, "limb_bits":32, "operations":["add","sub"], "signedness":["unsigned","signed"]}
+}
